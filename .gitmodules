@@ -1,0 +1,3 @@
+[submodule "ripplerx"]
+	path = ripplerx
+	url = https://github.com/tiagolr/ripplerx

@@ -1,0 +1,10 @@
+build/
+.emsdk/
+wasm/generated/
+web/node_modules/
+web/dist/
+web/public/wasm/
+web/src/generated/
+*.o
+*.wasm
+.DS_Store
