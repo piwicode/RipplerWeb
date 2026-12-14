@@ -71,11 +71,6 @@ RIPPLER_EXPORT void rippler_pitch_bend(int value14Bit, int sampleOffset)
     if (g_engine) g_engine->queuePitchBend(value14Bit, sampleOffset);
 }
 
-RIPPLER_EXPORT void rippler_cc11(int value7Bit, int sampleOffset)
-{
-    if (g_engine) g_engine->queueCC11(value7Bit, sampleOffset);
-}
-
 RIPPLER_EXPORT void rippler_all_notes_off()
 {
     if (g_engine) g_engine->allNotesOff();

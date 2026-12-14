@@ -95,9 +95,6 @@ enum ParamId : int {
     P_REUSE_VOICES,
     P_FADEOUT_REPEATS,
 
-    P_CC11_MODE,   // 0=Off, 1=Exciter (Bow/Blow), 2=Exciter+Filter, 3=Gain (Expression)
-    P_CC11_DEPTH,  // 0.0..1.0
-
     P_COUNT
 };
 
@@ -106,8 +103,7 @@ enum class MidiMsgType : uint8_t {
     NoteOff,
     SustainPedalOn,
     SustainPedalOff,
-    PitchWheel,
-    Expression
+    PitchWheel
 };
 
 struct MidiEvent {
@@ -135,7 +131,6 @@ public:
     void queueNoteOff(int note, int sampleOffset);
     void queueSustain(bool on, int sampleOffset);
     void queuePitchBend(int value14Bit, int sampleOffset);
-    void queueCC11(int value7Bit, int sampleOffset);
     void allNotesOff();
     void clearVoices();
 
@@ -172,11 +167,6 @@ private:
     double curBend = 1.0;
     double targetBend = 1.0;
     int remainingSamplesBend = -1;
-
-    double cc11Target = 0.0;
-    double cc11Cur = 0.0;
-    double cc11SmoothCoef = 0.002;
-    bool cc11Received = false;
 
     std::vector<MidiEvent> midiQueue;
     std::vector<MidiEvent> sustainPedalNotes;

@@ -9,7 +9,6 @@ export interface MidiCallbacks {
   onNoteOff: (note: number) => void;
   onSustain: (on: boolean) => void;
   onPitchBend: (value14Bit: number) => void;
-  onCC11: (value7Bit: number) => void;
   onAllNotesOff: () => void;
   onDevicesChanged: (devices: MidiDeviceInfo[], selectedId: string) => void;
   onActivity: () => void;
@@ -99,9 +98,7 @@ export class WebMidiManager {
         this.callbacks.onNoteOff(d1);
         break;
       case 0xb0: // Control Change
-        if (d1 === 11) {
-          this.callbacks.onCC11(d2);
-        } else if (d1 === 64) {
+        if (d1 === 64) {
           this.callbacks.onSustain(d2 >= 64);
         } else if (d1 === 120 || d1 === 123) {
           this.callbacks.onAllNotesOff();

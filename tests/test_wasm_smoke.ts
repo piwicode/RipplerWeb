@@ -18,7 +18,6 @@ interface RipplerWasmExports {
   rippler_note_off: (note: number, offset: number) => void;
   rippler_sustain: (on: number, offset: number) => void;
   rippler_pitch_bend: (val14: number, offset: number) => void;
-  rippler_cc11: (val7: number, offset: number) => void;
   rippler_all_notes_off: () => void;
   rippler_clear_voices: () => void;
   rippler_get_output_left_ptr: () => number;
@@ -130,35 +129,5 @@ describe('RipplerX WASM SIMD128 Engine', () => {
       `[Benchmark] 8 voices x 2 res x 64 partials (1024 biquads/sample @ 48kHz): 1.0s audio rendered in ${elapsedMs.toFixed(1)} ms (${rtFactor.toFixed(2)}x realtime)`
     );
     expect(elapsedMs).toBeLessThan(500); // Must easily exceed 2x realtime even at max stress
-  });
-
-  test('CC11 exciter continuously excites held notes even with mallet_res=0', async () => {
-    const wasm = await instantiateWasm();
-    wasm.rippler_init(48000);
-    wasm.rippler_set_param(ParamId.MALLET_RES, 0.0);
-    wasm.rippler_set_param(ParamId.MALLET_MIX, 0.0);
-    wasm.rippler_set_param(ParamId.NOISE_RES, 0.0);
-    wasm.rippler_set_param(ParamId.NOISE_MIX, 0.0);
-    wasm.rippler_set_param(ParamId.CC11_MODE, 2); // Exciter+Filter
-    wasm.rippler_set_param(ParamId.CC11_DEPTH, 0.8);
-
-    // Hold a note with CC11 = 0 -> should stay silent
-    wasm.rippler_note_on(60, 100, 0);
-    wasm.rippler_cc11(0, 0);
-    let silentPeak = 0;
-    for (let b = 0; b < 8; b++) {
-      silentPeak = Math.max(silentPeak, wasm.rippler_process(128));
-    }
-    expect(silentPeak).toBeLessThan(1e-5);
-
-    // Swell CC11 = 127 while holding the same note -> resonator sings!
-    wasm.rippler_cc11(127, 0);
-    let swellPeak = 0;
-    for (let b = 0; b < 32; b++) {
-      const rms = wasm.rippler_process(128);
-      expect(Number.isFinite(rms)).toBe(true);
-      swellPeak = Math.max(swellPeak, rms);
-    }
-    expect(swellPeak).toBeGreaterThan(1e-3);
   });
 });

@@ -25,7 +25,7 @@ fi
 
 mkdir -p web/public/wasm
 
-EXPORTS='["_rippler_init","_rippler_reset_defaults","_rippler_reset_last_models","_rippler_set_param","_rippler_get_param","_rippler_set_polyphony","_rippler_note_on","_rippler_note_off","_rippler_sustain","_rippler_pitch_bend","_rippler_cc11","_rippler_all_notes_off","_rippler_clear_voices","_rippler_get_output_left_ptr","_rippler_get_output_right_ptr","_rippler_alloc_float_buffer","_rippler_free_float_buffer","_rippler_load_user_sample","_rippler_process","_rippler_get_active_voices","_rippler_is_simd_enabled"]'
+EXPORTS='["_rippler_init","_rippler_reset_defaults","_rippler_reset_last_models","_rippler_set_param","_rippler_get_param","_rippler_set_polyphony","_rippler_note_on","_rippler_note_off","_rippler_sustain","_rippler_pitch_bend","_rippler_all_notes_off","_rippler_clear_voices","_rippler_get_output_left_ptr","_rippler_get_output_right_ptr","_rippler_alloc_float_buffer","_rippler_free_float_buffer","_rippler_load_user_sample","_rippler_process","_rippler_get_active_voices","_rippler_is_simd_enabled"]'
 
 em++ \
   -std=c++20 \

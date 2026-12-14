@@ -84,9 +84,6 @@ export enum ParamId {
   REUSE_VOICES,
   FADEOUT_REPEATS,
 
-  CC11_MODE,
-  CC11_DEPTH,
-
   COUNT,
 }
 
@@ -151,7 +148,6 @@ export const PARTIAL_CHOICES: { value: number; label: string }[] = [
 
 export const NOISE_FILTER_MODES = ['LP', 'BP', 'HP'];
 export const COUPLE_MODES = ['A + B', 'A > B'];
-export const CC11_MODES = ['Off', 'Exciter', 'Exciter+Filter', 'Gain'];
 
 export const PARAMS: ParamDef[] = [
   { id: ParamId.MALLET_TYPE, key: 'mallet_type', label: 'Mallet Type', min: 0, max: 25, defaultValue: 0, step: 1 },
@@ -236,8 +232,6 @@ export const PARAMS: ParamDef[] = [
   { id: ParamId.STEREOIZER, key: 'stereoizer', label: 'Stereoizer', min: 0, max: 1, defaultValue: 1, step: 1 },
   { id: ParamId.REUSE_VOICES, key: 'reuse_voices', label: 'Reuse Voices', min: 0, max: 1, defaultValue: 0, step: 1 },
   { id: ParamId.FADEOUT_REPEATS, key: 'fadeout_repeats', label: 'Fadeout Repeats', min: 0, max: 1, defaultValue: 0, step: 1 },
-  { id: ParamId.CC11_MODE, key: 'cc11_mode', label: 'CC11 Mode', min: 0, max: 3, defaultValue: 0, step: 1, choices: CC11_MODES },
-  { id: ParamId.CC11_DEPTH, key: 'cc11_depth', label: 'CC11 Depth', min: 0, max: 1, defaultValue: 0.75 },
 ];
 
 export const PARAM_BY_KEY = new Map<string, ParamDef>(PARAMS.map((p) => [p.key, p]));

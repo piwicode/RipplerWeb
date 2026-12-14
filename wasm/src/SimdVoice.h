@@ -33,7 +33,6 @@ public:
     ) const;
     void setCoupling(bool _couple, double _split);
     void updateResonators();
-    double processCC11Exciter(double expr, double noiseOsc, bool filterSweep);
 
     int note = 0;
     double freq = 0.0;
@@ -71,7 +70,4 @@ private:
     Models& models;
     alignas(16) std::array<double, 64> aPhases = {};
     alignas(16) std::array<double, 64> bPhases = {};
-    Filter cc11Filter{};
-    double cc11LastCutoff = -1.0;
-    uint32_t rngState = 0x12345678u;
 };

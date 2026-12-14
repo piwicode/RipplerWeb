@@ -171,15 +171,9 @@ export class AudioEngine {
   }
 
   public loadPreset(preset: FactoryPreset): void {
-    const savedCC11Mode = this.paramValues[ParamId.CC11_MODE];
-    const savedCC11Depth = this.paramValues[ParamId.CC11_DEPTH];
-
     for (const p of PARAMS) {
       this.paramValues[p.id] = p.defaultValue;
     }
-    this.paramValues[ParamId.CC11_MODE] = savedCC11Mode;
-    this.paramValues[ParamId.CC11_DEPTH] = savedCC11Depth;
-
     const flat: number[] = [];
     for (const [key, val] of Object.entries(preset.params)) {
       const def = PARAM_BY_KEY.get(key);
@@ -188,7 +182,6 @@ export class AudioEngine {
         flat.push(def.id, val);
       }
     }
-    flat.push(ParamId.CC11_MODE, savedCC11Mode, ParamId.CC11_DEPTH, savedCC11Depth);
     this.worklet?.port.postMessage({ type: 'preset', params: flat });
   }
 
@@ -224,11 +217,6 @@ export class AudioEngine {
 
   public pitchBend(value14Bit: number): void {
     this.worklet?.port.postMessage({ type: 'pitch-bend', value: value14Bit, offset: 0 });
-  }
-
-  public setCC11(value7Bit: number): void {
-    const clamped = Math.max(0, Math.min(127, Math.round(value7Bit)));
-    this.worklet?.port.postMessage({ type: 'cc11', value: clamped, offset: 0 });
   }
 
   public allNotesOff(): void {
