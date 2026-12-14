@@ -67,6 +67,13 @@ export class RipplerApp {
   private fadeoutCheck!: HTMLInputElement;
   private bendRangeSelect!: HTMLSelectElement;
 
+  private cc11ModeSelect!: HTMLSelectElement;
+  private cc11DepthSlider!: HTMLInputElement;
+  private cc11DepthVal!: HTMLSpanElement;
+  private cc11MeterFill!: HTMLDivElement;
+  private cc11ValLabel!: HTMLSpanElement;
+  private cc11BarWrap!: HTMLDivElement;
+
   constructor(private readonly root: HTMLElement) {
     this.keyboard = new PianoKeyboard({
       onNoteOn: (note, vel) => this.engine.noteOn(note, vel),
@@ -84,6 +91,7 @@ export class RipplerApp {
       },
       onSustain: (on) => this.engine.sustain(on),
       onPitchBend: (val14) => this.engine.pitchBend(val14),
+      onCC11: (val7) => this.handleCC11(val7),
       onAllNotesOff: () => {
         this.keyboard.clearAllActive();
         this.engine.allNotesOff();
@@ -133,6 +141,13 @@ export class RipplerApp {
   private flashMidiLed(): void {
     this.midiLed.classList.add('is-active');
     window.setTimeout(() => this.midiLed.classList.remove('is-active'), 90);
+  }
+
+  private handleCC11(value7Bit: number): void {
+    const v = Math.max(0, Math.min(127, Math.round(value7Bit)));
+    this.engine.setCC11(v);
+    this.cc11MeterFill.style.width = `${(v / 127) * 100}%`;
+    this.cc11ValLabel.textContent = String(v);
   }
 
   private updateMidiDevices(devices: MidiDeviceInfo[], selectedId: string): void {
@@ -350,6 +365,85 @@ export class RipplerApp {
     );
     topBar.append(brand, topControls);
     shell.appendChild(topBar);
+
+    // === CC11 EXPRESSION BAR ===
+    const cc11Bar = document.createElement('div');
+    cc11Bar.className = 'cc11-bar';
+
+    const cc11Title = document.createElement('span');
+    cc11Title.className = 'cc11-title';
+    cc11Title.textContent = 'CC 11';
+
+    this.cc11ModeSelect = document.createElement('select');
+    this.cc11ModeSelect.className = 'select-ctrl cc11-mode-select';
+    [
+      { value: 0, label: 'Off' },
+      { value: 1, label: 'Exciter (Bow/Blow)' },
+      { value: 2, label: 'Exciter + Filter' },
+      { value: 3, label: 'Gain (Expression)' },
+    ].forEach((m) => {
+      const o = document.createElement('option');
+      o.value = String(m.value);
+      o.textContent = m.label;
+      this.cc11ModeSelect.appendChild(o);
+    });
+    this.cc11ModeSelect.onchange = () => {
+      this.engine.setParam(ParamId.CC11_MODE, Number(this.cc11ModeSelect.value));
+      this.syncUiFromEngine();
+    };
+
+    this.cc11BarWrap = document.createElement('div');
+    this.cc11BarWrap.className = 'cc11-meter-track';
+    this.cc11BarWrap.title = 'Live MIDI CC 11 level (click or drag to test without a pedal/breath controller)';
+    this.cc11MeterFill = document.createElement('div');
+    this.cc11MeterFill.className = 'cc11-meter-fill';
+    this.cc11ValLabel = document.createElement('span');
+    this.cc11ValLabel.className = 'cc11-meter-val';
+    this.cc11ValLabel.textContent = '0';
+    this.cc11BarWrap.append(this.cc11MeterFill, this.cc11ValLabel);
+
+    let draggingCC11 = false;
+    const setCC11FromPointer = (e: PointerEvent) => {
+      const rect = this.cc11BarWrap.getBoundingClientRect();
+      const norm = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+      this.handleCC11(Math.round(norm * 127));
+    };
+    this.cc11BarWrap.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.cc11BarWrap.setPointerCapture(e.pointerId);
+      draggingCC11 = true;
+      setCC11FromPointer(e);
+    });
+    this.cc11BarWrap.addEventListener('pointermove', (e) => {
+      if (draggingCC11) setCC11FromPointer(e);
+    });
+    const endCC11Drag = () => {
+      draggingCC11 = false;
+    };
+    this.cc11BarWrap.addEventListener('pointerup', endCC11Drag);
+    this.cc11BarWrap.addEventListener('pointercancel', endCC11Drag);
+
+    const depthWrap = document.createElement('label');
+    depthWrap.className = 'cc11-depth-wrap';
+    depthWrap.innerHTML = `<span>Depth</span>`;
+    this.cc11DepthSlider = document.createElement('input');
+    this.cc11DepthSlider.type = 'range';
+    this.cc11DepthSlider.min = '0';
+    this.cc11DepthSlider.max = '100';
+    this.cc11DepthSlider.value = '75';
+    this.cc11DepthSlider.className = 'cc11-depth-slider';
+    this.cc11DepthVal = document.createElement('span');
+    this.cc11DepthVal.className = 'cc11-depth-val';
+    this.cc11DepthVal.textContent = '75%';
+    this.cc11DepthSlider.oninput = () => {
+      const pct = Number(this.cc11DepthSlider.value);
+      this.cc11DepthVal.textContent = `${pct}%`;
+      this.engine.setParam(ParamId.CC11_DEPTH, pct / 100);
+    };
+    depthWrap.append(this.cc11DepthSlider, this.cc11DepthVal);
+
+    cc11Bar.append(cc11Title, this.cc11ModeSelect, this.cc11BarWrap, depthWrap);
+    shell.appendChild(cc11Bar);
 
     // === MAIN SYNTH BODY (4 columns matching ripplerx-dark.png) ===
     const body = document.createElement('main');
@@ -685,5 +779,12 @@ export class RipplerApp {
     this.reuseCheck.checked = this.engine.getParam(ParamId.REUSE_VOICES) >= 0.5;
     this.fadeoutCheck.checked = this.engine.getParam(ParamId.FADEOUT_REPEATS) >= 0.5;
     this.bendRangeSelect.value = String(Math.round(this.engine.getParam(ParamId.BEND_RANGE)));
+
+    const cc11Mode = Math.round(this.engine.getParam(ParamId.CC11_MODE));
+    const cc11DepthPct = Math.round(this.engine.getParam(ParamId.CC11_DEPTH) * 100);
+    this.cc11ModeSelect.value = String(cc11Mode);
+    this.cc11DepthSlider.value = String(cc11DepthPct);
+    this.cc11DepthVal.textContent = `${cc11DepthPct}%`;
+    this.cc11BarWrap.classList.toggle('is-active-mode', cc11Mode > 0);
   }
 }

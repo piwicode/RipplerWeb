@@ -109,6 +109,9 @@ class RipplerWorkletProcessor extends AudioWorkletProcessor {
       case 'pitch-bend':
         exp.rippler_pitch_bend(msg.value, msg.offset || 0);
         break;
+      case 'cc11':
+        exp.rippler_cc11(msg.value, msg.offset || 0);
+        break;
       case 'all-notes-off':
         exp.rippler_all_notes_off();
         break;

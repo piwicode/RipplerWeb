@@ -77,6 +77,8 @@ void SimdVoice::clear()
     noise.clear();
     resA.clear();
     resB.clear();
+    cc11Filter.clear(0.0);
+    cc11LastCutoff = -1.0;
 }
 
 void SimdVoice::setCoupling(bool _couple, double _split)
@@ -206,4 +208,35 @@ void SimdVoice::updateResonators()
 
     if (resA.on) resA.update(freq, vel, isRelease, pitchBend, aModel, aGain);
     if (resB.on) resB.update(freq, vel, isRelease, pitchBend, bModel, bGain);
+}
+
+double SimdVoice::processCC11Exciter(double expr, double noiseOsc, bool filterSweep)
+{
+    // Fast xorshift32 bipolar white noise (-1..1)
+    uint32_t x = rngState;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    rngState = x;
+    const double white = (static_cast<double>(x) * (2.0 / 4294967295.0)) - 1.0;
+
+    double osc = 0.0;
+    if (noiseOsc > 0.0) {
+        osc = processOscillators(true) + processOscillators(false);
+    }
+
+    double sig = white * (1.0 - noiseOsc) + osc * noiseOsc;
+
+    // Smooth LP filter: fixed warm bow/blow cutoff (6 kHz) or expressive sweep (220 Hz .. 14 kHz)
+    const double targetCutoff = filterSweep
+        ? (220.0 * std::pow(14000.0 / 220.0, expr))
+        : 6000.0;
+    if (std::fabs(targetCutoff - cc11LastCutoff) > 4.0) {
+        cc11Filter.lp(srate, targetCutoff, 0.707);
+        cc11LastCutoff = targetCutoff;
+    }
+    sig = cc11Filter.df1(sig);
+
+    // Musical quadratic drive curve so soft expression stays delicate and full expression sings
+    return sig * (expr * expr * 0.35);
 }

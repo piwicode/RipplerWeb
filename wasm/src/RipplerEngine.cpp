@@ -38,6 +38,8 @@ RipplerEngine::RipplerEngine()
     }
     midiQueue.reserve(128);
     sustainPedalNotes.reserve(64);
+    params[P_CC11_MODE] = 0.0f;
+    params[P_CC11_DEPTH] = 0.75f;
     resetDefaults();
 }
 
@@ -115,6 +117,7 @@ void RipplerEngine::init(double sampleRate)
 {
     srate = (sampleRate > 0.0) ? sampleRate : 44100.0;
     totalSamplesBend = std::max(1, static_cast<int>(globals::BEND_GLIDE_MS * 0.001 * srate));
+    cc11SmoothCoef = 1.0 - std::exp(-1.0 / (0.012 * srate));
     Partial::initA1LUT(srate);
     comb.init(srate);
     limiter.init(srate);
@@ -177,6 +180,12 @@ void RipplerEngine::queueSustain(bool on, int sampleOffset)
 void RipplerEngine::queuePitchBend(int value14Bit, int sampleOffset)
 {
     midiQueue.push_back({ std::max(0, sampleOffset), MidiMsgType::PitchWheel, 0, value14Bit });
+}
+
+void RipplerEngine::queueCC11(int value7Bit, int sampleOffset)
+{
+    int clamped = std::max(0, std::min(127, value7Bit));
+    midiQueue.push_back({ std::max(0, sampleOffset), MidiMsgType::Expression, 0, clamped });
 }
 
 void RipplerEngine::allNotesOff()
@@ -424,6 +433,8 @@ float RipplerEngine::processBlock(float* outL, float* outR, int numSamples)
     const double gain = std::pow(10.0, static_cast<double>(params[P_GAIN]) / 20.0);
     const double bend_range = params[P_BEND_RANGE];
     const bool stereoizer = params[P_STEREOIZER] >= 0.5f;
+    const int cc11_mode = static_cast<int>(std::round(params[P_CC11_MODE]));
+    const double cc11_depth = std::fmax(0.0, std::fmin(1.0, static_cast<double>(params[P_CC11_DEPTH])));
 
     auto setBendTarget = [this, bend_range](double pitchWheel) {
         double normalized = (pitchWheel - 8192.0) / 8191.0;
@@ -452,6 +463,7 @@ float RipplerEngine::processBlock(float* outL, float* outR, int numSamples)
 
     for (int sample = 0; sample < numSamples; ++sample) {
         interpolatePitchBend();
+        cc11Cur += (cc11Target - cc11Cur) * cc11SmoothCoef;
 
         for (auto& msg : midiQueue) {
             if (msg.offset == 0) {
@@ -478,6 +490,9 @@ float RipplerEngine::processBlock(float* outL, float* outR, int numSamples)
                     sustainPedalNotes.clear();
                 } else if (msg.type == MidiMsgType::PitchWheel) {
                     setBendTarget(static_cast<double>(msg.vel));
+                } else if (msg.type == MidiMsgType::Expression) {
+                    cc11Received = true;
+                    cc11Target = static_cast<double>(msg.vel) / 127.0;
                 }
             }
             msg.offset -= 1;
@@ -486,6 +501,9 @@ float RipplerEngine::processBlock(float* outL, float* outR, int numSamples)
         double dirOut = 0.0;
         double aOut = 0.0;
         double bOut = 0.0;
+
+        const double cc11Expr = (cc11_mode == 1 || cc11_mode == 2) ? (cc11Cur * cc11_depth) : 0.0;
+        const bool cc11FilterSweep = (cc11_mode == 2);
 
         for (int i = 0; i < polyphony; ++i) {
             SimdVoice& voice = *voices[i];
@@ -515,6 +533,13 @@ float RipplerEngine::processBlock(float* outL, float* outR, int numSamples)
                 resOut += (noiseSample * (1.0 - noise_osc) + osc) * static_cast<double>(skewFrom01(noise_res_norm + vel_noise_res * static_cast<float>(voice.vel), kNoiseSkew));
             }
 
+            // CC11 continuous exciter (bow/blow) on held voices
+            if (cc11Expr > 1e-4 && voice.isPressed) {
+                if (a_on && !voice.resA.active) voice.resA.activate();
+                if (b_on && !voice.resB.active) voice.resB.activate();
+                resOut += voice.processCC11Exciter(cc11Expr, noise_osc, cc11FilterSweep);
+            }
+
             double out_from_a = 0.0;
             if (a_on) {
                 double out = voice.resA.process(resOut);
@@ -541,7 +566,11 @@ float RipplerEngine::processBlock(float* outL, float* outR, int numSamples)
             resOut = aOut + bOut;
         }
 
-        const double totalOut = dirOut + resOut * gain;
+        double totalOut = dirOut + resOut * gain;
+        if (cc11_mode == 3) {
+            const double eff = cc11Received ? cc11Cur : 1.0;
+            totalOut *= (1.0 - cc11_depth) + cc11_depth * eff;
+        }
 
         double spl0, spl1;
         if (stereoizer) {
